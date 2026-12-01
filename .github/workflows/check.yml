@@ -18,6 +18,8 @@ jobs:
         run: |
           bash -n build/build.sh
           bash -n frame/chromium-xr
+      - name: Check source-download fallback
+        run: python3 build/test_check_patches.py
       - name: Apply patch series to pinned Chromium sources
         run: python3 build/check-patches.py
       - name: Check release publication guards

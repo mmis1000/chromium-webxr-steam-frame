@@ -7,7 +7,28 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import urllib.error
 import urllib.request
+
+
+def download_source(version, name):
+    tag = f"refs/tags/{version}"
+    url = f"https://chromium.googlesource.com/chromium/src/+/{tag}/{name}?format=TEXT"
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            return base64.b64decode(response.read(), validate=True)
+    except urllib.error.HTTPError as error:
+        if error.code not in (429, 500, 502, 503, 504):
+            raise
+        reason = f"HTTP {error.code}"
+    except (urllib.error.URLError, TimeoutError) as error:
+        reason = str(error)
+
+    # Chromium's official mirror provides the same release tag as raw files.
+    print(f"{name}: Gitiles unavailable ({reason}); using Chromium's GitHub mirror at {version}", flush=True)
+    mirror = f"https://raw.githubusercontent.com/chromium/chromium/{tag}/{name}"
+    with urllib.request.urlopen(mirror, timeout=60) as response:
+        return response.read()
 
 
 def main():
@@ -32,12 +53,7 @@ def main():
         tree = Path(directory)
         subprocess.run(["git", "init", "-q", directory], check=True)
         for name in sorted(files):
-            url = (
-                "https://chromium.googlesource.com/chromium/src/+/refs/tags/"
-                f"{args.version}/{name}?format=TEXT"
-            )
-            with urllib.request.urlopen(url, timeout=60) as response:
-                data = base64.b64decode(response.read(), validate=True)
+            data = download_source(args.version, name)
             target = tree / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
