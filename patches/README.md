@@ -1,11 +1,10 @@
 # Patches
 
 Local changes applied on top of the Chromium release that `build/build.sh`
-builds (`CHROMIUM_VERSION`), in file-name order.
+builds (`CHROMIUM_VERSION`), in file-name order. SteamOS 0.5.7 and newer
+work with Chromium's upstream XR sandbox policy; the old SO_PEERCRED patch
+has been removed.
 
-- `0001-xr-sandbox-allow-getsockopt-SO_PEERCRED.patch`: lets the XR process
-  call `getsockopt(SOL_SOCKET, SO_PEERCRED)`, which SteamVR's OpenXR runtime
-  needs. See [docs/technical-notes.md](../docs/technical-notes.md).
 - `0002-v4l2-stateful-set-coded-size.patch`: passes the video's coded size
   when configuring the compressed input queue. Iris rejects input-buffer
   allocation after Chromium's previous `0 x 0` configuration.
@@ -15,8 +14,12 @@ builds (`CHROMIUM_VERSION`), in file-name order.
   disables the stateless AV1 path, whose request controls are absent from
   that sysroot. Runtime codec discovery still follows the loaded driver.
 
-The patches target the pinned Chromium 157 release. Patch 0002 was also
-tested in Chromium 156 on Steam Frame. See
+- `0004-v4l2-stateful-skip-empty-capture.patch`: recycles empty CAPTURE
+  buffers without displaying their previous contents, fixing the AV1
+  blinking path while preserving LAST-buffer handling.
+
+The patches target the pinned Chromium 158.0.8127.88 release. Runtime
+measurements were recorded with Chromium 156 and 157 on Steam Frame. See
 [video-decoding.md](../docs/video-decoding.md) for validation details.
 
 These patches modify Chromium source and are under

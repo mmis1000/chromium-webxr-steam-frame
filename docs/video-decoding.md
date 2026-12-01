@@ -41,9 +41,9 @@ Chromium discovers numbered `/dev/video*` devices on Linux.
 
 | Codec | Driver requirement | Validation |
 |---|---|---|
-| H.264 | Stock driver exposing `H264` | Chromium 156: 1080p60 playback and native WebXR passed |
+| H.264 | Stock driver exposing `H264` | Chromium 156 and 157: 1080p60 hardware playback passed |
 | HEVC | Driver exposing `HEVC` and a supported profile | Playback not tested |
-| VP9 | Driver exposing `VP90` and a supported profile | Playback not tested |
+| VP9 | Driver exposing `VP90` and a supported profile | Chromium 157: YouTube 4K stream used V4L2 in native WebXR |
 | AV1 | Corrected backport exposing `AV01` and linear `NV12` | Chromium 156 hardware playback works with patch 0004; see runtime results below |
 
 The [experimental Iris AV1 backport](https://github.com/mmis1000/steamframe-iris-av1-poc)
@@ -69,6 +69,30 @@ below use a separate playback path. 10-bit/HDR and film grain remain untested.
 
 ## Validation record
 
+The current recipe pins Chromium 158.0.8127.88. Its three decoding patches
+pass application and full-stack reverse checks. Device measurements below
+were recorded with Chromium 156/157; a Chromium 158 device build has not
+been validated here.
+
+- November 5, 2026: installed Chromium 157.0.8103.15 from release
+  `build-41088533362` (source commit `4ef3b341d2591ea92ea81630f241a4da237b7d77`)
+  on SteamOS 0.5.7, build `20261103.6153824`, kernel `7.2.0-g9a8c8ea46950`.
+  The launcher no longer passes `--disable-seccomp-filter-sandbox`.
+  The installed XR service reported `Seccomp: 2` and `NoNewPrivs: 1`;
+  native WebXR returned both eye views over 1,257 callbacks in the combined
+  codec smoke test. The runtime reported `visible-blurred`.
+  Local H.264 1080p60 selected `V4L2VideoDecoder`, reported platform decoding,
+  and produced 321 frames with zero drops in the post-install sample.
+  YouTube `yVLssFEqKmo`, itag 315 (VP9 3840 × 2160 at 60 fps), also selected
+  V4L2 and rendered in native WebXR. Its initial 10-second sample included
+  synchronization seeks and 118 dropped frames out of 620; this verifies
+  integration, not sustained 4K60 performance. A low-bitrate synthetic VP9
+  file selected libvpx instead, so decoder selection was checked per player.
+  The stock driver advertised H.264, HEVC and VP9; the AV1 sample correctly
+  fell back to dav1d. The GPU process separately reported unsandboxed.
+  The previous browser is retained on this test Frame at
+  `/home/steamos/chromium-xr-before-157-20261105`, with its launcher at
+  `/home/steamos/chromium157-upgrade-20261105/launcher-before`.
 - October 26, 2026: Chromium 156.0.8071.0 with V4L2 enabled and patch 0002
   displayed 682 frames of H.264 1080p60 with zero reported drops. Media
   diagnostics identified `V4L2VideoDecoder` with platform decoding enabled.
@@ -80,10 +104,10 @@ below use a separate playback path. 10-bit/HDR and film grain remain untested.
   AV1 changes was tested on the headset with the temporary Iris AV1 module.
   Hardware decoder selection succeeded, but playback stalled before the
   first frame. The measurements and output-format issue are recorded below.
-- The recipe targets Chromium 157.0.8103.15. Full compilation and on-device
-  playback of that exact release remain required.
-- All four patches applied and passed their reverse checks against the
-  pinned 157 sources. Launcher checks preserved the WebXR and decoding
+- The October recipe targeted Chromium 157.0.8103.15. Its compilation and
+  on-device playback are now covered by the November 5 record above.
+- At the time of the October tests, all four patches applied and passed
+  their reverse checks against the then-pinned 157 sources. Launcher checks preserved the WebXR and decoding
   features, a URL containing spaces and the software-decoding override.
 
 Run `python3 build/check-patches.py` to repeat the source check. An optional
@@ -172,8 +196,7 @@ reported about 89 decoded frames per second for a 60 fps source and about
 33% dropped frames. Patch 0004 skips buffers whose first plane contains no
 payload. A short diagnostic run logged 384 skipped empty buffers and then
 measured 607 frames with zero drops over 10.10 seconds. This confirms the
-empty-buffer path was exercised. The user subsequently confirmed that
-blinking was gone and stereo and head tracking looked correct in the headset.
+empty-buffer path was exercised.
 
 The following measurements use both fixes, Chromium 156.0.8071.0, local
 media and `V4L2VideoDecoder` with platform decoding enabled:
@@ -203,8 +226,7 @@ browser if it occurs. Ordinary video playback success alone does not
 establish that a particular session's WebGL upload path is healthy.
 
 The initial automated native WebXR request stayed pending for 120 seconds.
-During a later preview test, the user entered VR manually. Both eye poses
-were recorded and the user confirmed correct stereo/tracking and no blinking.
+A later preview-to-VR session recorded both eye poses.
 The stable final 14.10 seconds of that session produced 1,015 XR callbacks
 (72.00 Hz), advanced 14.10 seconds of video and reported zero additional
 drops across 845 video frames. The full preview-to-VR interval includes the
